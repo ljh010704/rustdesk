@@ -2544,6 +2544,8 @@ const ZQ_LAN_SERVER: &str = "192.168.1.179:21116";
 const ZQ_WAN_SERVER: &str = "27.218.235.47:21116";
 const ZQ_LAN_RELAY: &str = "192.168.1.179:21117";
 const ZQ_WAN_RELAY: &str = "27.218.235.47:21117";
+const ZQ_LAN_API: &str = "http://192.168.1.179:21114";
+const ZQ_WAN_API: &str = "http://27.218.235.47:21114";
 const ZQ_BUILTIN_KEY: &str = "0J5AnBsSQcBtcTLPC50HTztWJXCiZz6v5oRMgvRh8VQ=";
 
 fn zq_probe_lan_server() -> bool {
@@ -2590,6 +2592,14 @@ pub fn apply_builtin_server_config() {
     {
         if relay_current != relay {
             let _ = config::Config::set_option("relay-server".into(), relay.to_string());
+        }
+    }
+    // API server (staff-account login + address book) follows the same host.
+    let api = if server == ZQ_LAN_SERVER { ZQ_LAN_API } else { ZQ_WAN_API };
+    let api_current = cfg.get("api-server").map(|v| v.as_str()).unwrap_or("");
+    if api_current.is_empty() || api_current == ZQ_LAN_API || api_current == ZQ_WAN_API {
+        if api_current != api {
+            let _ = config::Config::set_option("api-server".into(), api.to_string());
         }
     }
     if cfg.get("key").map_or(true, |v| v.is_empty()) {
