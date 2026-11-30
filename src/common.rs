@@ -2523,22 +2523,77 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 /// in `flutter_ffi::initialize` leaves the service talking to the official
 /// rendezvous server. `load_custom_client()` is the one entry point that the
 /// GUI, the service and the core all call.
+/// ZhanQiu Remote: built-in self-hosted server config, with automatic
+/// LAN/WAN selection.
+///
+/// The self-hosted server lives on a home network: its LAN address is
+/// 192.168.1.179 and its public address is 27.218.235.47 (port-forwarded).
+/// Clients inside the LAN often cannot reach the public address (hairpin
+/// NAT is unsupported on the router), while clients outside obviously
+/// cannot reach the private address. So on every startup we probe the LAN
+/// address first and pick whichever works:
+/// - same LAN as the server -> 192.168.1.179
+/// - anywhere else (mobile data, other networks) -> 27.218.235.47
+///
+/// Both addresses are the same hbbs/hbbr pair, so peers registered via
+/// different addresses can still connect/relay to each other.
+///
+/// A manually configured server that is NOT one of our two addresses is
+/// respected and never overwritten.
+const ZQ_LAN_SERVER: &str = "192.168.1.179:21116";
+const ZQ_WAN_SERVER: &str = "27.218.235.47:21116";
+const ZQ_LAN_RELAY: &str = "192.168.1.179:21117";
+const ZQ_WAN_RELAY: &str = "27.218.235.47:21117";
+const ZQ_BUILTIN_KEY: &str = "0J5AnBsSQcBtcTLPC50HTztWJXCiZz6v5oRMgvRh8VQ=";
+
+fn zq_probe_lan_server() -> bool {
+    use std::net::{TcpStream, ToSocketAddrs};
+    use std::time::Duration;
+    match ZQ_LAN_SERVER.to_socket_addrs() {
+        Ok(mut addrs) => match addrs.next() {
+            Some(addr) => TcpStream::connect_timeout(&addr, Duration::from_millis(700)).is_ok(),
+            None => false,
+        },
+        Err(_) => false,
+    }
+}
+
 pub fn apply_builtin_server_config() {
     let cfg = config::Config::get_options();
-    if cfg
+
+    // Respect a server address the user typed in manually.
+    let current = cfg
         .get("custom-rendezvous-server")
-        .map_or(true, |v| v.is_empty())
-    {
+        .map(|v| v.as_str())
+        .unwrap_or("");
+    if !current.is_empty() && current != ZQ_LAN_SERVER && current != ZQ_WAN_SERVER {
+        return;
+    }
+
+    let (server, relay) = if zq_probe_lan_server() {
+        (ZQ_LAN_SERVER, ZQ_LAN_RELAY)
+    } else {
+        (ZQ_WAN_SERVER, ZQ_WAN_RELAY)
+    };
+
+    if current != server {
         let _ = config::Config::set_option(
             "custom-rendezvous-server".into(),
-            "27.218.235.47:21116".into(),
+            server.to_string(),
         );
     }
+    // Keep the relay in sync unless the user set their own.
+    let relay_current = cfg.get("relay-server").map(|v| v.as_str()).unwrap_or("");
+    if relay_current.is_empty()
+        || relay_current == ZQ_LAN_RELAY
+        || relay_current == ZQ_WAN_RELAY
+    {
+        if relay_current != relay {
+            let _ = config::Config::set_option("relay-server".into(), relay.to_string());
+        }
+    }
     if cfg.get("key").map_or(true, |v| v.is_empty()) {
-        let _ = config::Config::set_option(
-            "key".into(),
-            "0J5AnBsSQcBtcTLPC50HTztWJXCiZz6v5oRMgvRh8VQ=".into(),
-        );
+        let _ = config::Config::set_option("key".into(), ZQ_BUILTIN_KEY.into());
     }
 }
 
