@@ -2568,15 +2568,11 @@ pub fn apply_builtin_server_config() {
         .get("custom-rendezvous-server")
         .map(|v| v.as_str())
         .unwrap_or("");
-    if !current.is_empty() && current != ZQ_LAN_SERVER && current != ZQ_WAN_SERVER {
+    if !current.is_empty() && current != ZQ_LAN_SERVER && current != ZQ_WAN_SERVER && current != "zhanqiu.duckdns.org" {
         return;
     }
 
-    let (server, relay) = if zq_probe_lan_server() {
-        (ZQ_LAN_SERVER, ZQ_LAN_RELAY)
-    } else {
-        (ZQ_WAN_SERVER, ZQ_WAN_RELAY)
-    };
+    let (server, relay) = ("zhanqiu.duckdns.org", "zhanqiu.duckdns.org");
 
     if current != server {
         let _ = config::Config::set_option(
@@ -2588,16 +2584,16 @@ pub fn apply_builtin_server_config() {
     let relay_current = cfg.get("relay-server").map(|v| v.as_str()).unwrap_or("");
     if relay_current.is_empty()
         || relay_current == ZQ_LAN_RELAY
-        || relay_current == ZQ_WAN_RELAY
+        || relay_current == ZQ_WAN_RELAY || relay_current == "zhanqiu.duckdns.org"
     {
         if relay_current != relay {
             let _ = config::Config::set_option("relay-server".into(), relay.to_string());
         }
     }
     // API server (staff-account login + address book) follows the same host.
-    let api = if server == ZQ_LAN_SERVER { ZQ_LAN_API } else { ZQ_WAN_API };
+    let api = "http://zhanqiu.duckdns.org:21114";
     let api_current = cfg.get("api-server").map(|v| v.as_str()).unwrap_or("");
-    if api_current.is_empty() || api_current == ZQ_LAN_API || api_current == ZQ_WAN_API {
+    if api_current.is_empty() || api_current == ZQ_LAN_API || api_current == ZQ_WAN_API || api_current == "http://zhanqiu.duckdns.org:21114" {
         if api_current != api {
             let _ = config::Config::set_option("api-server".into(), api.to_string());
         }
