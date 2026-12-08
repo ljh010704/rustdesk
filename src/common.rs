@@ -2523,82 +2523,35 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 /// in `flutter_ffi::initialize` leaves the service talking to the official
 /// rendezvous server. `load_custom_client()` is the one entry point that the
 /// GUI, the service and the core all call.
-/// ZhanQiu Remote: built-in self-hosted server config, with automatic
-/// LAN/WAN selection.
 ///
-/// The self-hosted server lives on a home network: its LAN address is
-/// 192.168.1.179 and its public address is 27.218.235.47 (port-forwarded).
-/// Clients inside the LAN often cannot reach the public address (hairpin
-/// NAT is unsupported on the router), while clients outside obviously
-/// cannot reach the private address. So on every startup we probe the LAN
-/// address first and pick whichever works:
-/// - same LAN as the server -> 192.168.1.179
-/// - anywhere else (mobile data, other networks) -> 27.218.235.47
-///
-/// Both addresses are the same hbbs/hbbr pair, so peers registered via
-/// different addresses can still connect/relay to each other.
-///
-/// A manually configured server that is NOT one of our two addresses is
-/// respected and never overwritten.
-const ZQ_LAN_SERVER: &str = "192.168.1.179:21116";
-const ZQ_WAN_SERVER: &str = "27.218.235.47:21116";
-const ZQ_LAN_RELAY: &str = "192.168.1.179:21117";
-const ZQ_WAN_RELAY: &str = "27.218.235.47:21117";
-const ZQ_LAN_API: &str = "http://192.168.1.179:21114";
-const ZQ_WAN_API: &str = "http://27.218.235.47:21114";
-const ZQ_BUILTIN_KEY: &str = "0J5AnBsSQcBtcTLPC50HTztWJXCiZz6v5oRMgvRh8VQ=";
-
-fn zq_probe_lan_server() -> bool {
-    use std::net::{TcpStream, ToSocketAddrs};
-    use std::time::Duration;
-    match ZQ_LAN_SERVER.to_socket_addrs() {
-        Ok(mut addrs) => match addrs.next() {
-            Some(addr) => TcpStream::connect_timeout(&addr, Duration::from_millis(700)).is_ok(),
-            None => false,
-        },
-        Err(_) => false,
-    }
-}
+/// The branded build always points at the JD Cloud server below. Previous
+/// built-in values are replaced on startup so existing installs migrate too.
+const ZQ_SERVER: &str = "117.72.39.12";
+const ZQ_RELAY_SERVER: &str = "117.72.39.12";
+const ZQ_API_SERVER: &str = "http://117.72.39.12:21114";
+const ZQ_BUILTIN_KEY: &str = "ui7dlrwyjJlEzX7Yi3KeNLstAyYXaQtoywe3ZyD9piQ=";
 
 pub fn apply_builtin_server_config() {
     let cfg = config::Config::get_options();
 
-    // Respect a server address the user typed in manually.
-    let current = cfg
+    if cfg
         .get("custom-rendezvous-server")
-        .map(|v| v.as_str())
-        .unwrap_or("");
-    if !current.is_empty() && current != ZQ_LAN_SERVER && current != ZQ_WAN_SERVER && current != "zhanqiu.duckdns.org" {
-        return;
-    }
-
-    let (server, relay) = ("zhanqiu.duckdns.org", "zhanqiu.duckdns.org");
-
-    if current != server {
+        .and_then(|v| v.as_str())
+        != Some(ZQ_SERVER)
+    {
         let _ = config::Config::set_option(
             "custom-rendezvous-server".into(),
-            server.to_string(),
+            ZQ_SERVER.to_string(),
         );
     }
-    // Keep the relay in sync unless the user set their own.
-    let relay_current = cfg.get("relay-server").map(|v| v.as_str()).unwrap_or("");
-    if relay_current.is_empty()
-        || relay_current == ZQ_LAN_RELAY
-        || relay_current == ZQ_WAN_RELAY || relay_current == "zhanqiu.duckdns.org"
-    {
-        if relay_current != relay {
-            let _ = config::Config::set_option("relay-server".into(), relay.to_string());
-        }
+    if cfg.get("relay-server").and_then(|v| v.as_str()) != Some(ZQ_RELAY_SERVER) {
+        let _ = config::Config::set_option("relay-server".into(), ZQ_RELAY_SERVER.to_string());
     }
     // API server (staff-account login + address book) follows the same host.
-    let api = "http://zhanqiu.duckdns.org:21114";
-    let api_current = cfg.get("api-server").map(|v| v.as_str()).unwrap_or("");
-    if api_current.is_empty() || api_current == ZQ_LAN_API || api_current == ZQ_WAN_API || api_current == "http://zhanqiu.duckdns.org:21114" {
-        if api_current != api {
-            let _ = config::Config::set_option("api-server".into(), api.to_string());
-        }
+    if cfg.get("api-server").and_then(|v| v.as_str()) != Some(ZQ_API_SERVER) {
+        let _ = config::Config::set_option("api-server".into(), ZQ_API_SERVER.to_string());
     }
-    if cfg.get("key").map_or(true, |v| v.is_empty()) {
+    if cfg.get("key").and_then(|v| v.as_str()) != Some(ZQ_BUILTIN_KEY) {
         let _ = config::Config::set_option("key".into(), ZQ_BUILTIN_KEY.into());
     }
 }
