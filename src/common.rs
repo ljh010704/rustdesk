@@ -2534,24 +2534,22 @@ const ZQ_BUILTIN_KEY: &str = "ui7dlrwyjJlEzX7Yi3KeNLstAyYXaQtoywe3ZyD9piQ=";
 pub fn apply_builtin_server_config() {
     let cfg = config::Config::get_options();
 
-    if cfg
-        .get("custom-rendezvous-server")
-        .and_then(|v| v.as_str())
-        != Some(ZQ_SERVER)
-    {
+    let get = |k: &str| cfg.get(k).map(|v| v.as_str()).unwrap_or("");
+
+    if get("custom-rendezvous-server") != ZQ_SERVER {
         let _ = config::Config::set_option(
             "custom-rendezvous-server".into(),
             ZQ_SERVER.to_string(),
         );
     }
-    if cfg.get("relay-server").and_then(|v| v.as_str()) != Some(ZQ_RELAY_SERVER) {
+    if get("relay-server") != ZQ_RELAY_SERVER {
         let _ = config::Config::set_option("relay-server".into(), ZQ_RELAY_SERVER.to_string());
     }
     // API server (staff-account login + address book) follows the same host.
-    if cfg.get("api-server").and_then(|v| v.as_str()) != Some(ZQ_API_SERVER) {
+    if get("api-server") != ZQ_API_SERVER {
         let _ = config::Config::set_option("api-server".into(), ZQ_API_SERVER.to_string());
     }
-    if cfg.get("key").and_then(|v| v.as_str()) != Some(ZQ_BUILTIN_KEY) {
+    if get("key") != ZQ_BUILTIN_KEY {
         let _ = config::Config::set_option("key".into(), ZQ_BUILTIN_KEY.into());
     }
 }
