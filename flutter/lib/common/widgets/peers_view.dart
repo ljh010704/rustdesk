@@ -192,7 +192,9 @@ class _PeersViewState extends State<_PeersView>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  Icons.sentiment_very_dissatisfied_rounded,
+                  // ZhanQiu Remote: neutral remote-desktop icon instead of
+                  // the sad face for the empty recent-sessions state.
+                  Icons.desktop_windows_outlined,
                   color: Theme.of(context).tabBarTheme.labelColor,
                   size: 40,
                 ).paddingOnly(bottom: 10),
