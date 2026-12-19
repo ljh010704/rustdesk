@@ -4115,20 +4115,11 @@ void earlyAssert() {
 }
 
 void checkUpdate() {
-  if (!isWeb) {
-    if (!bind.isCustomClient()) {
-      platformFFI.registerEventHandler(
-          kCheckSoftwareUpdateFinish, kCheckSoftwareUpdateFinish,
-          (Map<String, dynamic> evt) async {
-        if (evt['url'] is String) {
-          stateGlobal.updateUrl.value = evt['url'];
-        }
-      });
-      Timer(const Duration(seconds: 1), () async {
-        bind.mainGetSoftwareUpdateUrl();
-      });
-    }
-  }
+  // ZhanQiu Remote: official update check is permanently disabled.
+  // No event handler is registered and no timer calls
+  // `bind.mainGetSoftwareUpdateUrl()`, so `stateGlobal.updateUrl` stays empty
+  // and the official update card can never be shown.
+  return;
 }
 
 // https://github.com/flutter/flutter/issues/153560#issuecomment-2497160535

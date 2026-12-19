@@ -1066,7 +1066,18 @@ pub fn is_modifier(evt: &KeyEvent) -> bool {
     }
 }
 
+/// ZhanQiu Remote: official RustDesk update checks are permanently disabled.
+///
+/// The branded build pins a self-hosted server and custom branding, so an
+/// upstream release can never be applied automatically. No request is sent to
+/// the official version-check endpoint and no update URL is ever published.
+const ZQ_DISABLE_OFFICIAL_UPDATE_CHECK: bool = true;
+
 pub fn check_software_update() {
+    // ZhanQiu Remote: never start the official update-check thread.
+    if ZQ_DISABLE_OFFICIAL_UPDATE_CHECK {
+        return;
+    }
     if is_custom_client() {
         return;
     }
@@ -1186,6 +1197,12 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
 // Because the url is always `https://api.rustdesk.com/version/latest`.
 #[tokio::main(flavor = "current_thread")]
 pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
+    // ZhanQiu Remote: hard stop before any network request is built or sent,
+    // so no other caller (updater, legacy UI) can reach the official API.
+    if ZQ_DISABLE_OFFICIAL_UPDATE_CHECK {
+        clear_software_update_url();
+        return Ok(());
+    }
     let (request, url) =
         hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());
     let proxy_conf = Config::get_socks();

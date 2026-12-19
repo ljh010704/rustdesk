@@ -1830,7 +1830,8 @@ pub fn main_get_last_remote_id() -> String {
 }
 
 pub fn main_get_software_update_url() {
-    crate::common::check_software_update();
+    // ZhanQiu Remote: official update check is disabled. This FFI entry point
+    // is kept as a no-op so Flutter can never trigger a version-check request.
 }
 
 pub fn main_get_home_dir() -> String {
