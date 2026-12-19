@@ -245,6 +245,39 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Ensure unzip for flutter-action (ZhanQiu)
+        # subosito/flutter-action extracts the Flutter SDK with `unzip` from Git Bash.
+        # The current Windows runner images no longer ship it, which made the action fail
+        # with "unzip: command not found" and left `flutter` unavailable for the whole job.
+        shell: bash
+        run: |
+          if command -v unzip >/dev/null 2>&1; then
+            echo "unzip already available: $(command -v unzip)"
+            exit 0
+          fi
+          choco install unzip -y --no-progress || echo "choco install unzip failed"
+          if command -v unzip >/dev/null 2>&1; then
+            echo "unzip installed: $(command -v unzip)"
+            exit 0
+          fi
+          echo "falling back to a PowerShell-based unzip shim"
+          cat >/usr/bin/unzip <<'UNZIP_SHIM'
+          #!/usr/bin/env bash
+          archive=""
+          dest="."
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -d) dest="$2"; shift 2 ;;
+              -q|-o|-qq|-qqq) shift ;;
+              -*) shift ;;
+              *) if [ -z "$archive" ]; then archive="$1"; fi; shift ;;
+            esac
+          done
+          pwsh -NoProfile -Command "Expand-Archive -LiteralPath '$archive' -DestinationPath '$dest' -Force"
+          UNZIP_SHIM
+          chmod +x /usr/bin/unzip
+          command -v unzip
+
       - name: Install flutter
         id: flutter
         # arm64 builds with FLUTTER_WINDOWS_ARM_VERSION (>=3.44); x64 stays on FLUTTER_VERSION.
